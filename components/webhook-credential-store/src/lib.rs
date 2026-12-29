@@ -1,6 +1,4 @@
-use std::collections::HashMap;
-
-use exports::componentized::services::credential_store::{Credential, Error, Guest, ServiceId};
+use exports::componentized::services::credential_store::{Credentials, Error, Guest, ServiceId};
 use wasi::config::store as config;
 use wasi::http::{
     client::send,
@@ -64,7 +62,7 @@ impl WebhookCredentialStore {
 }
 
 impl Guest for WebhookCredentialStore {
-    async fn fetch(id: ServiceId) -> Result<Vec<Credential>, Error> {
+    async fn fetch(id: ServiceId) -> Result<Credentials, Error> {
         let response =
             Self::make_request("/services/credentials/fetch", vec![("service-id", &id)]).await?;
         match response.get_status_code() {
@@ -76,14 +74,8 @@ impl Guest for WebhookCredentialStore {
                 trailers
                     .await
                     .map_err(|e| Error::from(format!("http error: {e:?}")))?;
-                let rawcreds: HashMap<String, String> =
+                let creds: Credentials =
                     serde_json::from_slice(&body).map_err(|e| e.to_string())?;
-
-                let creds = rawcreds
-                    .into_iter()
-                    .map(|(key, value)| Credential { key, value })
-                    .collect();
-
                 Ok(creds)
             }
             code => Err(Error::from(format!("unexpected http status {code}"))),

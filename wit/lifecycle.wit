@@ -1,7 +1,7 @@
 /// Service lifecycle manage a specific type of service on demand. Allowed tiers and requested
 /// attributes are defined by the specific implementation.
 interface lifecycle {
-    use types.{service-instance-id, service-binding-id, request, scope, tier, error};
+    use types.{service-instance-id, service-binding-id, requests, scope, tier, error};
 
     /// Provision a new service instance based on the service type, tier and requested attributes.
     /// A lifecycle may be able to provision one or more types of services. If the service type
@@ -9,12 +9,12 @@ interface lifecycle {
     /// if the tier or attributes are invalid, or if the service could not be provisioned for any
     /// reason. A service-instance-id is returned on success which can be used to update the
     ///  service instance, create bindings, or destroy the service instance.
-    provision: async func(instance-id: service-instance-id, %type: string, tier: option<tier>, requests: option<list<request>>) -> result<_, error>;
+    provision: async func(instance-id: service-instance-id, %type: string, tier: option<tier>, requests: option<requests>) -> result<_, error>;
 
     /// Update tier or requested attributes for an existing service. An error is returned
     /// if the tier or attributes are invalid, or if the service could not be updated for any
     /// reason.
-    update: async func(instance-id: service-instance-id, tier: option<tier>, requests: option<list<request>>) -> result<_, error>;
+    update: async func(instance-id: service-instance-id, tier: option<tier>, requests: option<requests>) -> result<_, error>;
 
     /// Destroys an existing service, optionally requesting that state contained within the service
     /// be retained rather than destroyed. A service-error is returned if the retention request

@@ -1,7 +1,7 @@
 use clap::{Parser, Subcommand};
 use componentized::services::lifecycle;
 use componentized::services::types::{
-    Credential, Error, Request, Scope, ServiceBindingId, ServiceInstanceId, Tier,
+    Error, Requests, Scope, ServiceBindingId, ServiceInstanceId, Tier,
 };
 use exports::wasi::cli::run::Guest;
 use regex_lite::Regex;
@@ -34,9 +34,9 @@ enum Commands {
         #[arg(long)]
         tier: Option<Tier>,
 
-        /// Requested parameters for the service in key=value format
-        #[arg(short, long)]
-        requests: Option<Vec<Request>>,
+        /// Requested parameters for the service in key=value format, may be repeated
+        #[arg(short, long, value_name = "KEY=VALUE", value_parser = parse_key_val)]
+        requests: Vec<(String, String)>,
     },
 
     /// Update a provisioned service
@@ -50,9 +50,9 @@ enum Commands {
         #[arg(short, long, default_value = "")]
         tier: Option<Tier>,
 
-        /// Requested parameters for the service in key=value format
-        #[arg(short, long)]
-        requests: Option<Vec<Request>>,
+        /// Requested parameters for the service in key=value format, may be repeated
+        #[arg(short, long, value_name = "KEY=VALUE", value_parser = parse_key_val)]
+        requests: Vec<(String, String)>,
     },
 
     /// Destroy a provisioned service
@@ -103,24 +103,16 @@ enum Commands {
     },
 }
 
-impl From<String> for Credential {
-    fn from(value: String) -> Self {
-        let cred: Vec<&str> = value.splitn(2, "=").collect();
-        Self {
-            key: String::from(cred[0]),
-            value: String::from(*cred.get(1).unwrap_or(&"")),
-        }
-    }
+/// Parse a single `key=value` argument
+fn parse_key_val(s: &str) -> Result<(String, String), String> {
+    s.split_once('=')
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .ok_or_else(|| format!("invalid KEY=VALUE: no `=` found in `{s}`"))
 }
 
-impl From<String> for Request {
-    fn from(value: String) -> Self {
-        let cred: Vec<&str> = value.splitn(2, "=").collect();
-        Self {
-            key: String::from(cred[0]),
-            value: String::from(*cred.get(1).unwrap_or(&"")),
-        }
-    }
+/// Collect repeated key=value args into requests, `None` when absent
+fn to_requests(values: Vec<(String, String)>) -> Option<Requests> {
+    (!values.is_empty()).then(|| values.into_iter().collect())
 }
 
 struct HostComponent;
@@ -151,7 +143,7 @@ impl Guest for HostComponent {
                     })?,
                 };
 
-                lifecycle::provision(instance_id.clone(), type_, tier, requests)
+                lifecycle::provision(instance_id.clone(), type_, tier, to_requests(requests))
                     .await
                     .map_err(|e| {
                         log(Level::Error, "host", &format!("Error provisioning: {}", e))
@@ -172,7 +164,7 @@ impl Guest for HostComponent {
                     &format!("Updating service {}", instance_id),
                 );
 
-                lifecycle::update(instance_id, tier, requests)
+                lifecycle::update(instance_id, tier, to_requests(requests))
                     .await
                     .map_err(|e| log(Level::Error, "host", &format!("Error updating: {}", e)))
             }

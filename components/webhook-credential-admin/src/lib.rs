@@ -1,6 +1,4 @@
-use std::collections::HashMap;
-
-use exports::componentized::services::credential_admin::{Credential, Error, Guest, ServiceId};
+use exports::componentized::services::credential_admin::{Credentials, Error, Guest, ServiceId};
 use wasi::config::store as config;
 use wasi::http::{
     client::send,
@@ -62,12 +60,8 @@ impl WebhookCredentialAdmin {
 }
 
 impl Guest for WebhookCredentialAdmin {
-    async fn publish(id: ServiceId, credentials: Vec<Credential>) -> Result<(), Error> {
-        let mut creds = HashMap::new();
-        for cred in credentials {
-            creds.insert(cred.key, cred.value);
-        }
-        let service_credentials = serde_json::to_string(&creds).unwrap();
+    async fn publish(id: ServiceId, credentials: Credentials) -> Result<(), Error> {
+        let service_credentials = serde_json::to_string(&credentials).unwrap();
 
         let response = Self::make_request(
             "/services/credentials/publish",

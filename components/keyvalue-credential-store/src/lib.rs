@@ -1,6 +1,5 @@
-use exports::componentized::services::credential_store::{Credential, Error, Guest, ServiceId};
+use exports::componentized::services::credential_store::{Credentials, Error, Guest, ServiceId};
 use serde_json;
-use std::collections::HashMap;
 use std::vec;
 use wasmcloud::keyvalue::store::{open, Bucket};
 
@@ -59,7 +58,7 @@ impl KeyvalueCredentialStore {
 }
 
 impl Guest for KeyvalueCredentialStore {
-    async fn fetch(id: ServiceId) -> Result<Vec<Credential>, Error> {
+    async fn fetch(id: ServiceId) -> Result<Credentials, Error> {
         let creds = Self::get_bucket()
             .await?
             .get(id)
@@ -67,15 +66,8 @@ impl Guest for KeyvalueCredentialStore {
             .map_err(Self::map_keyvalue_err)?
             .unwrap_or(vec![]);
 
-        let creds: HashMap<String, String> =
+        let creds: Credentials =
             serde_json::from_slice(&creds.as_slice()).map_err(Self::map_serde_err)?;
-        let creds = creds
-            .iter()
-            .map(|(k, v)| Credential {
-                key: k.to_string(),
-                value: v.to_string(),
-            })
-            .collect();
         Ok(creds)
     }
 }

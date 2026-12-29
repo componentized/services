@@ -1,5 +1,5 @@
 use componentized::services::credential_admin::{destroy, publish};
-use componentized::services::types::{Credential, Request, Scope, Tier};
+use componentized::services::types::{Credentials, Requests, Scope, Tier};
 use exports::componentized::services::lifecycle::{
     Error, Guest as Lifecycle, ServiceBindingId, ServiceInstanceId,
 };
@@ -58,7 +58,7 @@ impl Lifecycle for FilesystemService {
         instance_id: ServiceInstanceId,
         type_: String,
         tier: Option<Tier>,
-        requests: Option<Vec<Request>>,
+        requests: Option<Requests>,
     ) -> Result<(), Error> {
         if type_ != "filesystem" {
             Err(Error::from("only 'filesystem' types are supported"))?;
@@ -86,7 +86,7 @@ impl Lifecycle for FilesystemService {
     async fn update(
         _instance_id: ServiceInstanceId,
         tier: Option<Tier>,
-        requests: Option<Vec<Request>>,
+        requests: Option<Requests>,
     ) -> Result<(), Error> {
         if tier.is_some() {
             Err(Error::from("tier is not supported"))?;
@@ -126,34 +126,22 @@ impl Lifecycle for FilesystemService {
             Err(Error::from("scopes are not supported"))?;
         }
 
-        let credentials = vec![
-            Credential {
-                key: String::from("type"),
-                value: String::from("filesystem"),
-            },
-            Credential {
-                key: String::from("path"),
-                value: FilesystemService::get_binding_path(
+        let credentials = Credentials::from([
+            (String::from("type"), String::from("filesystem")),
+            (
+                String::from("path"),
+                FilesystemService::get_binding_path(
                     instance_id.clone(),
                     binding_id.clone(),
                 )?
                 .into_os_string()
                 .into_string()
                 .unwrap(),
-            },
-            Credential {
-                key: String::from("instance-id"),
-                value: instance_id.clone(),
-            },
-            Credential {
-                key: String::from("binding-id"),
-                value: binding_id.clone(),
-            },
-            Credential {
-                key: String::from("issued-at"),
-                value: now().to_string(),
-            },
-        ];
+            ),
+            (String::from("instance-id"), instance_id.clone()),
+            (String::from("binding-id"), binding_id.clone()),
+            (String::from("issued-at"), now().to_string()),
+        ]);
 
         fs::symlink(
             "../data",

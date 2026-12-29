@@ -1,14 +1,13 @@
-use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use componentized::services::credential_store::fetch;
+use componentized::services::credential_store::{fetch, Credentials};
 use exports::componentized::secrets::store::{ErrorCode, Guest, Secret};
 use wasi::config::store::{self as config};
 
 const BINDING_ID_KEY: &str = "binding-id";
 
 /// The credential values, or the error reading them, read once by the first `init`.
-static SECRETS: OnceLock<Result<HashMap<String, String>, ErrorCode>> = OnceLock::new();
+static SECRETS: OnceLock<Result<Credentials, ErrorCode>> = OnceLock::new();
 
 pub(crate) struct CredentialConfig {}
 
@@ -30,10 +29,7 @@ impl Guest for CredentialConfig {
                             .await
                             .map_err(|message| {
                                 ErrorCode::Other(Some(format!("credential-store: {message}")))
-                            })?
-                            .iter()
-                            .map(|c| (c.key.clone(), c.value.clone()))
-                            .collect();
+                            })?;
 
                         Ok(credentials)
                     }),

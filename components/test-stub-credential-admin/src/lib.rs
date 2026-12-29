@@ -1,10 +1,10 @@
-use exports::componentized::services::credential_admin::{Credential, Error, Guest, ServiceId};
+use exports::componentized::services::credential_admin::{Credentials, Error, Guest, ServiceId};
 use wasi::logging::logging::{log, Level};
 
 pub(crate) struct StubCredentialAdmin;
 
 impl Guest for StubCredentialAdmin {
-    async fn publish(id: ServiceId, credentials: Vec<Credential>) -> Result<(), Error> {
+    async fn publish(id: ServiceId, credentials: Credentials) -> Result<(), Error> {
         log(
             Level::Info,
             "credential-admin",

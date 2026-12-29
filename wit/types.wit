@@ -4,14 +4,8 @@ interface types {
     type service-instance-id = service-id;
     type service-binding-id = service-id;
 
-    record credential {
-        key: string,
-        value: string,
-    }
-    record request {
-        key: string,
-        value: string,
-    }
+    type credentials = map<string, string>;
+    type requests = map<string, string>;
     type scope = string;
     type tier = string;
 
