@@ -1,6 +1,5 @@
-use exports::componentized::services::credential_admin::{Credential, Error, Guest, ServiceId};
+use exports::componentized::services::credential_admin::{Credentials, Error, Guest, ServiceId};
 use serde_json;
-use std::collections::HashMap;
 use wasmcloud::keyvalue::store::{open, Bucket};
 
 const BUCKET_KEY: &str = "bucket";
@@ -58,12 +57,8 @@ impl KeyvalueCredentialAdmin {
 }
 
 impl Guest for KeyvalueCredentialAdmin {
-    async fn publish(id: ServiceId, credentials: Vec<Credential>) -> Result<(), Error> {
-        let mut creds = HashMap::new();
-        for Credential { key, value } in credentials {
-            creds.insert(key, value);
-        }
-        let creds = serde_json::to_vec(&creds).map_err(Self::map_serde_err)?;
+    async fn publish(id: ServiceId, credentials: Credentials) -> Result<(), Error> {
+        let creds = serde_json::to_vec(&credentials).map_err(Self::map_serde_err)?;
 
         Self::get_bucket()
             .await?

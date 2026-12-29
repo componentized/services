@@ -42,7 +42,7 @@ pub mod bindings {
 
 use bindings::componentized::secrets::store as secrets_import;
 use bindings::componentized::services::credential_store;
-use bindings::componentized::services::types::Credential;
+use bindings::componentized::services::types::Credentials;
 use bindings::exports::componentized::secrets::store as secrets_export;
 use bindings::exports::wasi::config::store as config_export;
 use bindings::wasi::config::store as config_import;
@@ -164,7 +164,7 @@ impl HasData for CredentialStore {
 }
 
 impl<T: 'static> credential_store::HostWithStore<T> for CredentialStore {
-    async fn fetch(accessor: &Accessor<T, Self>, id: String) -> Result<Vec<Credential>, String> {
+    async fn fetch(accessor: &Accessor<T, Self>, id: String) -> Result<Credentials, String> {
         let fetch = accessor.with(|mut store| {
             let ctx = store.get();
             ctx.fetched.push(id.clone());
@@ -178,15 +178,7 @@ impl<T: 'static> credential_store::HostWithStore<T> for CredentialStore {
                 .get()
                 .credentials
                 .get(&id)
-                .map(|credentials| {
-                    credentials
-                        .iter()
-                        .map(|(key, value)| Credential {
-                            key: key.clone(),
-                            value: value.clone(),
-                        })
-                        .collect()
-                })
+                .map(|credentials| credentials.iter().cloned().collect())
                 .ok_or_else(|| format!("no credentials for '{id}'"))
         })
     }

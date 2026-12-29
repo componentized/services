@@ -1,5 +1,4 @@
-use exports::componentized::services::credential_admin::{Credential, Error, Guest, ServiceId};
-use std::collections::HashMap;
+use exports::componentized::services::credential_admin::{Credentials, Error, Guest, ServiceId};
 use std::path::PathBuf;
 
 mod fs;
@@ -28,12 +27,8 @@ impl FilesystemCredentialAdmin {
 }
 
 impl Guest for FilesystemCredentialAdmin {
-    async fn publish(id: ServiceId, credentials: Vec<Credential>) -> Result<(), Error> {
-        let mut creds = HashMap::new();
-        for Credential { key, value } in credentials {
-            creds.insert(key, value);
-        }
-        let creds = serde_json::to_string(&creds).map_err(|e| Error::from(e.to_string()))?;
+    async fn publish(id: ServiceId, credentials: Credentials) -> Result<(), Error> {
+        let creds = serde_json::to_string(&credentials).map_err(|e| Error::from(e.to_string()))?;
 
         let path = FilesystemCredentialAdmin::get_path(id)?;
         let mut dir = path.clone();

@@ -1,5 +1,4 @@
-use exports::componentized::services::credential_store::{Credential, Error, Guest, ServiceId};
-use std::collections::HashMap;
+use exports::componentized::services::credential_store::{Credentials, Error, Guest, ServiceId};
 use std::path::PathBuf;
 
 mod fs;
@@ -28,18 +27,11 @@ impl FilesystemCredentialStore {
 }
 
 impl Guest for FilesystemCredentialStore {
-    async fn fetch(id: ServiceId) -> Result<Vec<Credential>, Error> {
+    async fn fetch(id: ServiceId) -> Result<Credentials, Error> {
         let path = FilesystemCredentialStore::get_credential_path(id)?;
         let bytes = fs::read(&path.to_string_lossy()).await?;
-        let creds: HashMap<String, String> =
+        let creds: Credentials =
             serde_json::from_slice(bytes.as_slice()).map_err(|e| Error::from(e.to_string()))?;
-        let creds = creds
-            .iter()
-            .map(|(k, v)| Credential {
-                key: k.to_string(),
-                value: v.to_string(),
-            })
-            .collect();
         Ok(creds)
     }
 }

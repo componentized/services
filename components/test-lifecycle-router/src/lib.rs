@@ -1,6 +1,6 @@
-use componentized::services::types::Credential;
+use componentized::services::types::Credentials;
 use exports::componentized::services::lifecycle::{
-    Error, Guest, Request, Scope, ServiceBindingId, ServiceInstanceId, Tier,
+    Error, Guest, Requests, Scope, ServiceBindingId, ServiceInstanceId, Tier,
 };
 
 struct Lifecycle;
@@ -15,17 +15,15 @@ impl Lifecycle {
     }
     async fn get_type_for_instance_id(instance_id: ServiceInstanceId) -> Result<String, Error> {
         let creds = componentized::services::credential_store::fetch(instance_id).await?;
-        let type_cred = creds.iter().find(|c| c.key == "type");
-        match type_cred {
-            Some(type_cred) => Ok(type_cred.value.clone()),
+        match creds.get("type") {
+            Some(_type) => Ok(_type.clone()),
             None => Err(Error::from("Instance credentials must contain type")),
         }
     }
     async fn get_type_for_binding_id(binding_id: ServiceBindingId) -> Result<String, Error> {
         let creds = componentized::services::credential_store::fetch(binding_id).await?;
-        let type_cred = creds.iter().find(|c| c.key == "type");
-        match type_cred {
-            Some(type_cred) => Ok(type_cred.value.clone()),
+        match creds.get("type") {
+            Some(_type) => Ok(_type.clone()),
             None => Err(Error::from("Binding credentials must contain type")),
         }
     }
@@ -41,7 +39,7 @@ impl Guest for Lifecycle {
         instance_id: ServiceInstanceId,
         type_: String,
         tier: Option<Tier>,
-        requests: Option<Vec<Request>>,
+        requests: Option<Requests>,
     ) -> Result<(), Error> {
         match Lifecycle::get_lifecycle(type_.clone())? {
             LifeycleType::Filesystem => {
@@ -55,10 +53,9 @@ impl Guest for Lifecycle {
         }?;
         componentized::services::credential_admin::publish(
             instance_id,
-            vec![Credential {
-                key: "type".to_string(),
-                value: type_,
-            }],
+            Credentials::from([
+                ("type".to_string(), type_),
+            ]),
         )
         .await?;
         Ok(())
@@ -67,7 +64,7 @@ impl Guest for Lifecycle {
     async fn update(
         instance_id: ServiceInstanceId,
         tier: Option<Tier>,
-        requests: Option<Vec<Request>>,
+        requests: Option<Requests>,
     ) -> Result<(), Error> {
         let type_ = Lifecycle::get_type_for_instance_id(instance_id.clone()).await?;
         match Lifecycle::get_lifecycle(type_.clone())? {

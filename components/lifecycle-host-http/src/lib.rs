@@ -1,5 +1,5 @@
 use componentized::services::lifecycle;
-use componentized::services::types::{Request, ServiceBindingId, ServiceInstanceId};
+use componentized::services::types::{Requests, ServiceBindingId, ServiceInstanceId};
 use exports::wasi::http::handler::Guest;
 use wasi::http::types::{self as http, ErrorCode, Fields, Response};
 use wasi::logging::logging::{log, Level};
@@ -20,7 +20,7 @@ impl Guest for LifecycleHost {
                 );
                 let type_ = get_param(&query, "type").unwrap_or("".to_string());
                 let tier = get_param(&query, "tier");
-                let requests: Option<Vec<Request>> =
+                let requests: Option<Requests> =
                     get_params(&query, "requests").map(|requests| {
                         requests
                             .into_iter()
@@ -28,10 +28,7 @@ impl Guest for LifecycleHost {
                                 let parts: Vec<&str> = p.splitn(2, "=").collect();
                                 let key = *parts.get(0).unwrap();
                                 let value = *parts.get(1).unwrap_or(&"");
-                                Request {
-                                    key: key.to_string(),
-                                    value: value.to_string(),
-                                }
+                                (key.to_string(), value.to_string())
                             })
                             .collect()
                     });
@@ -46,7 +43,7 @@ impl Guest for LifecycleHost {
                     get_param(&query, "instance-id").unwrap_or("".to_string()),
                 );
                 let tier = get_param(&query, "tier");
-                let requests: Option<Vec<Request>> =
+                let requests: Option<Requests> =
                     get_params(&query, "requests").map(|requests| {
                         requests
                             .into_iter()
@@ -54,10 +51,7 @@ impl Guest for LifecycleHost {
                                 let parts: Vec<&str> = p.splitn(2, "=").collect();
                                 let key = *parts.get(0).unwrap();
                                 let value = *parts.get(1).unwrap_or(&"");
-                                Request {
-                                    key: key.to_string(),
-                                    value: value.to_string(),
-                                }
+                                (key.to_string(), value.to_string())
                             })
                             .collect()
                     });

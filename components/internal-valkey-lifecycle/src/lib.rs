@@ -5,7 +5,7 @@ use crate::{
         secrets::store as secrets,
         services::{
             credential_admin::{destroy, publish},
-            types::{Credential, Request, Scope, Tier},
+            types::{Credentials, Requests, Scope, Tier},
         },
         valkey::{
             commands,
@@ -34,7 +34,7 @@ impl ValkeyService {
         instance_id: ServiceInstanceId,
         type_: String,
         tier: Option<Tier>,
-        requests: Option<Vec<Request>>,
+        requests: Option<Requests>,
     ) -> Result<(), Error> {
         if type_ != "valkey" {
             Err(Error::from("only 'valkey' types are supported"))?;
@@ -111,48 +111,18 @@ impl ValkeyService {
         let username = binding_id.clone();
         let password = commands::acl_genpass(&connection, None).await?;
 
-        let credentials = vec![
-            Credential {
-                key: String::from("type"),
-                value: String::from("valkey"),
-            },
-            Credential {
-                key: String::from("hostname"),
-                value: hostname,
-            },
-            Credential {
-                key: String::from("port"),
-                value: port.to_string(),
-            },
-            Credential {
-                key: String::from("username"),
-                value: username.clone(),
-            },
-            Credential {
-                key: String::from("password"),
-                value: password.clone(),
-            },
-            Credential {
-                key: String::from("key-prefix"),
-                value: key_prefix.clone(),
-            },
-            Credential {
-                key: String::from("instance-id"),
-                value: instance_id.clone(),
-            },
-            Credential {
-                key: String::from("binding-id"),
-                value: binding_id.clone(),
-            },
-            Credential {
-                key: String::from("scopes"),
-                value: scopes.join(","),
-            },
-            Credential {
-                key: String::from("issued-at"),
-                value: now().to_string(),
-            },
-        ];
+        let credentials = Credentials::from([
+            (String::from("type"), String::from("valkey")),
+            (String::from("hostname"), hostname),
+            (String::from("port"), port.to_string()),
+            (String::from("username"), username.clone()),
+            (String::from("password"), password.clone()),
+            (String::from("key-prefix"), key_prefix.clone()),
+            (String::from("instance-id"), instance_id.clone()),
+            (String::from("binding-id"), binding_id.clone()),
+            (String::from("scopes"), scopes.join(",")),
+            (String::from("issued-at"), now().to_string()),
+        ]);
 
         publish(binding_id.clone(), credentials).await?;
 
@@ -207,7 +177,7 @@ impl Lifecycle for ValkeyService {
         instance_id: ServiceInstanceId,
         type_: String,
         tier: Option<Tier>,
-        requests: Option<Vec<Request>>,
+        requests: Option<Requests>,
     ) -> Result<(), Error> {
         let connection = connect().await?;
         Self::provision_with_connection(&connection, instance_id, type_, tier, requests).await
@@ -216,7 +186,7 @@ impl Lifecycle for ValkeyService {
     async fn update(
         _instance_id: ServiceInstanceId,
         tier: Option<Tier>,
-        requests: Option<Vec<Request>>,
+        requests: Option<Requests>,
     ) -> Result<(), Error> {
         if tier.is_some() {
             Err(Error::from("tier is not supported"))?;

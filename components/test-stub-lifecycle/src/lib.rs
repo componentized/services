@@ -1,11 +1,13 @@
 use std::vec;
 
 use componentized::services::credential_admin;
-use componentized::services::types::{Request, Scope, Tier};
+use componentized::services::types::{Requests, Scope, Tier};
 use exports::componentized::services::lifecycle::{
     Error, Guest as Lifecycle, ServiceBindingId, ServiceInstanceId,
 };
 use wasi::logging::logging::{log, Level};
+
+use crate::componentized::services::credential_admin::Credentials;
 
 #[derive(Debug, Clone)]
 struct StubService {}
@@ -15,7 +17,7 @@ impl Lifecycle for StubService {
         instance_id: ServiceInstanceId,
         type_: String,
         tier: Option<Tier>,
-        requests: Option<Vec<Request>>,
+        requests: Option<Requests>,
     ) -> Result<(), Error> {
         log(Level::Info, "lifecycle", &format!("provision: instance-id={instance_id} type={type_} tier={tier:?} requests={requests:?}"));
 
@@ -25,7 +27,7 @@ impl Lifecycle for StubService {
     async fn update(
         instance_id: ServiceInstanceId,
         tier: Option<Tier>,
-        requests: Option<Vec<Request>>,
+        requests: Option<Requests>,
     ) -> Result<(), Error> {
         log(
             Level::Info,
@@ -50,7 +52,7 @@ impl Lifecycle for StubService {
         instance_id: ServiceInstanceId,
         scopes: Option<Vec<Scope>>,
     ) -> Result<(), Error> {
-        credential_admin::publish(binding_id.clone(), vec![]).await?;
+        credential_admin::publish(binding_id.clone(), Credentials::new()).await?;
         log(
             Level::Info,
             "lifecycle",
