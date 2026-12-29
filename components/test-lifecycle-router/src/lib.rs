@@ -1,7 +1,8 @@
 use componentized::services::types::Credentials;
-use exports::componentized::services::lifecycle::{
-    Error, Guest, Requests, Scope, ServiceBindingId, ServiceInstanceId, Tier,
+use componentized::services::types::{
+    Error, Requests, Scope, ServiceId, ServiceBindingId, ServiceInstanceId, Tier,
 };
+use exports::componentized::services::lifecycle::Guest;
 
 struct Lifecycle;
 
@@ -14,14 +15,14 @@ impl Lifecycle {
         }
     }
     async fn get_type_for_instance_id(instance_id: ServiceInstanceId) -> Result<String, Error> {
-        let creds = componentized::services::credential_store::fetch(instance_id).await?;
+        let creds = componentized::services::credential_store::fetch(instance_id.into()).await?;
         match creds.get("type") {
             Some(_type) => Ok(_type.clone()),
             None => Err(Error::from("Instance credentials must contain type")),
         }
     }
     async fn get_type_for_binding_id(binding_id: ServiceBindingId) -> Result<String, Error> {
-        let creds = componentized::services::credential_store::fetch(binding_id).await?;
+        let creds = componentized::services::credential_store::fetch(binding_id.into()).await?;
         match creds.get("type") {
             Some(_type) => Ok(_type.clone()),
             None => Err(Error::from("Binding credentials must contain type")),
@@ -52,7 +53,7 @@ impl Guest for Lifecycle {
             }
         }?;
         componentized::services::credential_admin::publish(
-            instance_id,
+            instance_id.into(),
             Credentials::from([
                 ("type".to_string(), type_),
             ]),
@@ -77,7 +78,7 @@ impl Guest for Lifecycle {
 
     async fn destroy(instance_id: ServiceInstanceId, retain: Option<bool>) -> Result<(), Error> {
         let type_ = Lifecycle::get_type_for_instance_id(instance_id.clone()).await?;
-        componentized::services::credential_admin::destroy(instance_id.clone()).await?;
+        componentized::services::credential_admin::destroy(instance_id.clone().into()).await?;
         match Lifecycle::get_lifecycle(type_.clone())? {
             LifeycleType::Filesystem => {
                 filesystem_lifecycle::destroy(instance_id.clone(), retain).await
@@ -120,6 +121,22 @@ impl Guest for Lifecycle {
         match Lifecycle::get_lifecycle(type_.clone())? {
             LifeycleType::Filesystem => filesystem_lifecycle::list_bindings(instance_id).await,
             LifeycleType::Keyvalue => keyvalue_lifecycle::list_bindings(instance_id).await,
+        }
+    }
+}
+
+impl From<ServiceBindingId> for ServiceId {
+    fn from(value: ServiceBindingId) -> Self {
+        match value {
+            ServiceBindingId::Binding(id) => Self::Binding(id),
+        }
+    }
+}
+
+impl From<ServiceInstanceId> for ServiceId {
+    fn from(value: ServiceInstanceId) -> Self {
+         match value {
+            ServiceInstanceId::Instance(id) => Self::Instance(id),
         }
     }
 }

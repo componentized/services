@@ -1,8 +1,16 @@
 
 interface types {
-    type service-id = string;
-    type service-instance-id = service-id;
-    type service-binding-id = service-id;
+    type id = string;
+    variant service-id {
+        instance(id),
+        binding(id),
+    }
+    variant service-binding-id {
+        binding(id),
+    }
+    variant service-instance-id {
+        instance(id),
+    }
 
     type credentials = map<string, string>;
     type requests = map<string, string>;

@@ -1,6 +1,7 @@
 use std::sync::OnceLock;
 
-use componentized::services::credential_store::{fetch, Credentials};
+use componentized::services::credential_store::fetch;
+use componentized::services::types::{Credentials, ServiceId};
 use exports::componentized::secrets::store::{ErrorCode, Guest, Secret};
 use wasi::config::store::{self as config};
 
@@ -25,7 +26,7 @@ impl Guest for CredentialConfig {
                         BINDING_ID_KEY
                     )))),
                     Some(binding_id) => wit_bindgen::block_on(async move {
-                        let credentials = fetch(binding_id)
+                        let credentials = fetch(ServiceId::Binding(binding_id))
                             .await
                             .map_err(|message| {
                                 ErrorCode::Other(Some(format!("credential-store: {message}")))

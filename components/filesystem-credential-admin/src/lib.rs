@@ -1,5 +1,5 @@
 use exports::componentized::services::credential_admin::{Credentials, Error, Guest, ServiceId};
-use std::path::PathBuf;
+use std::{fmt::Display, path::{Path, PathBuf}};
 
 mod fs;
 
@@ -8,7 +8,8 @@ const PATH_DEFAULT: &str = "services";
 
 pub(crate) struct FilesystemCredentialAdmin;
 
-fn check_id(id: &str) -> Result<(), Error> {
+fn check_id(id: &ServiceId) -> Result<(), Error> {
+    let id: String = id.to_string();
     if id.is_empty() || id == "." || id == ".." || id.contains(['/', '\\']) {
         Err(Error::from(format!("invalid id '{id}'")))?;
     }
@@ -42,6 +43,24 @@ impl Guest for FilesystemCredentialAdmin {
     }
 }
 
+impl Display for ServiceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ServiceId::Instance(id) => f.write_str(&id),
+            ServiceId::Binding(id) => f.write_str(&id),
+        }
+    }
+}
+
+impl AsRef<Path> for ServiceId {
+    fn as_ref(&self) -> &Path {
+         match self {
+            ServiceId::Instance(id) => id.as_ref(),
+            ServiceId::Binding(id) => id.as_ref(),
+        }  
+    }
+}
+
 wit_bindgen::generate!({
     path: "../wit",
     world: "filesystem-credential-admin",
@@ -54,7 +73,9 @@ export!(FilesystemCredentialAdmin);
 #[test]
 fn rejects_paths_as_ids() {
     for id in ["", ".", "..", "../other", "..\\other"] {
-        assert!(check_id(id).is_err());
+        assert!(check_id(&ServiceId::Binding(id.to_string())).is_err());
+        assert!(check_id(&ServiceId::Instance(id.to_string())).is_err());
     }
-    assert!(check_id("binding-1").is_ok());
+    assert!(check_id(&ServiceId::Binding("binding-1".to_string())).is_ok());
+    assert!(check_id(&ServiceId::Instance("binding-1".to_string())).is_ok());
 }

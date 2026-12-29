@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use exports::componentized::services::credential_admin::{Credentials, Error, Guest, ServiceId};
 use serde_json;
 use wasmcloud::keyvalue::store::{open, Bucket};
@@ -62,7 +64,7 @@ impl Guest for KeyvalueCredentialAdmin {
 
         Self::get_bucket()
             .await?
-            .set(id, creds, None)
+            .set(id.to_string(), creds, None)
             .await
             .map_err(Self::map_keyvalue_err)
     }
@@ -70,9 +72,18 @@ impl Guest for KeyvalueCredentialAdmin {
     async fn destroy(id: ServiceId) -> Result<(), Error> {
         Self::get_bucket()
             .await?
-            .delete(id)
+            .delete(id.to_string())
             .await
             .map_err(Self::map_keyvalue_err)
+    }
+}
+
+impl Display for ServiceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ServiceId::Instance(id) => f.write_str(&id),
+            ServiceId::Binding(id) => f.write_str(&id),
+        }
     }
 }
 

@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use clap::{Args, Parser, Subcommand};
 use componentized::services::credential_admin::{destroy, publish};
 use componentized::services::credential_store::fetch;
@@ -254,7 +256,7 @@ impl UuidIds {
     fn validate_instance_id(instance_id: &ServiceInstanceId) -> Result<(), Error> {
         match Regex::new(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0]{12}$")
             .unwrap()
-            .is_match(instance_id)
+            .is_match(&instance_id.to_string())
         {
             false => Err(Error::from(format!(
                 "expected instance-id to be a uuid, got: {}",
@@ -266,7 +268,7 @@ impl UuidIds {
 
     fn generate_instance_id() -> Result<ServiceInstanceId, Error> {
         let uuid = Self::generate();
-        let instance_id: ServiceInstanceId = format!("{}-000000000000", uuid[0..23].to_string());
+        let instance_id = ServiceInstanceId::Instance(format!("{}-000000000000", uuid[0..23].to_string()));
         Ok(instance_id)
     }
 
@@ -274,11 +276,11 @@ impl UuidIds {
         Self::validate_instance_id(&instance_id)?;
 
         let uuid = Self::generate();
-        let binding_id: ServiceBindingId = format!(
+        let binding_id = ServiceBindingId::Binding(format!(
             "{}-{}",
-            instance_id[0..23].to_string(),
+            instance_id.to_string()[0..23].to_string(),
             uuid[24..].to_string()
-        );
+        ));
         Ok(binding_id)
     }
 }
@@ -357,7 +359,7 @@ async fn command(command: Commands) -> Result<(), String> {
                 .await
                 .map_err(|e| format!("Error provisioning: {e}"))?;
 
-            println(instance_id).await;
+            println(instance_id.to_string()).await;
 
             Ok(())
         }
@@ -395,7 +397,7 @@ async fn command(command: Commands) -> Result<(), String> {
                 .await
                 .map_err(|e| format!("Error binding to {instance_id}: {e}"))?;
 
-            println(binding_id).await;
+            println(binding_id.to_string()).await;
 
             Ok(())
         }
@@ -416,7 +418,7 @@ async fn command(command: Commands) -> Result<(), String> {
                 .await
                 .map_err(|e| format!("Error listing: {e}"))?;
             for binding in bindings {
-                println(binding).await;
+                println(binding.to_string()).await;
             }
 
             Ok(())
@@ -502,6 +504,53 @@ async fn command(command: Commands) -> Result<(), String> {
                     .map_err(|e| format!("Error deleting {path}: {e}"))
             }
         },
+    }
+}
+
+impl From<String> for ServiceId {
+    fn from(id: String) -> Self {
+        if id.ends_with("-000000000000") {
+            Self::Instance(id)
+        } else {
+            Self::Binding(id)
+        }
+    }
+}
+
+impl From<String> for ServiceBindingId {
+    fn from(id: String) -> Self {
+        Self::Binding(id)
+    }
+}
+
+impl From<String> for ServiceInstanceId {
+    fn from(id: String) -> Self {
+        Self::Instance(id)
+    }
+}
+
+impl Display for ServiceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Instance(id) => f.write_str(id),
+            Self::Binding(id) => f.write_str(id),
+        }
+    }
+}
+
+impl Display for ServiceBindingId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Binding(id) => f.write_str(id),
+        }
+    }
+}
+
+impl Display for ServiceInstanceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Instance(id) => f.write_str(id),
+        }
     }
 }
 

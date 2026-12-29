@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use exports::componentized::services::credential_store::{Credentials, Error, Guest, ServiceId};
 use wasi::config::store as config;
 use wasi::http::{
@@ -64,7 +66,7 @@ impl WebhookCredentialStore {
 impl Guest for WebhookCredentialStore {
     async fn fetch(id: ServiceId) -> Result<Credentials, Error> {
         let response =
-            Self::make_request("/services/credentials/fetch", vec![("service-id", &id)]).await?;
+            Self::make_request("/services/credentials/fetch", vec![("service-id", &id.to_string())]).await?;
         match response.get_status_code() {
             200 => {
                 // the body is consumed whole, nothing is left to report
@@ -79,6 +81,15 @@ impl Guest for WebhookCredentialStore {
                 Ok(creds)
             }
             code => Err(Error::from(format!("unexpected http status {code}"))),
+        }
+    }
+}
+
+impl Display for ServiceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Instance(id) => f.write_str(&id),
+            Self::Binding(id) => f.write_str(&id),
         }
     }
 }

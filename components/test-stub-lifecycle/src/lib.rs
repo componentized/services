@@ -1,10 +1,12 @@
+use std::fmt::Display;
 use std::vec;
 
 use componentized::services::credential_admin;
 use componentized::services::types::{Requests, Scope, Tier};
-use exports::componentized::services::lifecycle::{
-    Error, Guest as Lifecycle, ServiceBindingId, ServiceInstanceId,
+use componentized::services::types::{
+    Error, ServiceId, ServiceBindingId, ServiceInstanceId,
 };
+use exports::componentized::services::lifecycle::Guest as Lifecycle;
 use wasi::logging::logging::{log, Level};
 
 use crate::componentized::services::credential_admin::Credentials;
@@ -52,7 +54,7 @@ impl Lifecycle for StubService {
         instance_id: ServiceInstanceId,
         scopes: Option<Vec<Scope>>,
     ) -> Result<(), Error> {
-        credential_admin::publish(binding_id.clone(), Credentials::new()).await?;
+        credential_admin::publish(binding_id.clone().into(), Credentials::new()).await?;
         log(
             Level::Info,
             "lifecycle",
@@ -65,7 +67,7 @@ impl Lifecycle for StubService {
         binding_id: ServiceBindingId,
         instance_id: ServiceInstanceId,
     ) -> Result<(), Error> {
-        credential_admin::destroy(binding_id.clone()).await?;
+        credential_admin::destroy(binding_id.clone().into()).await?;
         log(
             Level::Info,
             "lifecycle",
@@ -81,6 +83,38 @@ impl Lifecycle for StubService {
             &format!("list-bindings: instance-id={instance_id}"),
         );
         Ok(vec![])
+    }
+}
+
+impl Display for ServiceBindingId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Binding(id) => f.write_str(&id),
+        }
+    }
+}
+
+impl Display for ServiceInstanceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Instance(id) => f.write_str(&id),
+        }
+    }
+}
+
+impl From<ServiceBindingId> for ServiceId {
+    fn from(value: ServiceBindingId) -> Self {
+        match value {
+            ServiceBindingId::Binding(id) => Self::Binding(id),
+        }
+    }
+}
+
+impl From<ServiceInstanceId> for ServiceId {
+    fn from(value: ServiceInstanceId) -> Self {
+         match value {
+            ServiceInstanceId::Instance(id) => Self::Instance(id),
+        }
     }
 }
 
