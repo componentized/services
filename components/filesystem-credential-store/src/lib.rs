@@ -9,8 +9,16 @@ const PATH_DEFAULT: &str = "services";
 
 pub(crate) struct FilesystemCredentialStore;
 
+fn check_id(id: &str) -> Result<(), Error> {
+    if id.is_empty() || id == "." || id == ".." || id.contains(['/', '\\']) {
+        Err(Error::from(format!("invalid id '{id}'")))?;
+    }
+    Ok(())
+}
+
 impl FilesystemCredentialStore {
     fn get_credential_path(id: ServiceId) -> Result<PathBuf, Error> {
+        check_id(&id)?;
         let base_path = wasi::config::store::get(PATH_KEY)
             .map_err(|e| Error::from(e.to_string()))?
             .unwrap_or(String::from(PATH_DEFAULT));
@@ -44,3 +52,11 @@ wit_bindgen::generate!({
 });
 
 export!(FilesystemCredentialStore);
+
+#[test]
+fn rejects_paths_as_ids() {
+    for id in ["", ".", "..", "../other", "..\\other"] {
+        assert!(check_id(id).is_err());
+    }
+    assert!(check_id("binding-1").is_ok());
+}

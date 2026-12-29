@@ -19,8 +19,16 @@ const DATA_PATH_COMPONENT: &str = "data";
 #[derive(Debug, Clone)]
 struct FilesystemService {}
 
+fn check_id(id: &str) -> Result<(), Error> {
+    if id.is_empty() || id == "." || id == ".." || id.contains(['/', '\\']) {
+        Err(Error::from(format!("invalid id '{id}'")))?;
+    }
+    Ok(())
+}
+
 impl FilesystemService {
     fn get_instance_path(instance_id: ServiceInstanceId) -> Result<PathBuf, Error> {
+        check_id(&instance_id)?;
         let base_path = wasi::config::store::get(PATH_KEY)
             .map_err(|e| Error::from(e.to_string()))?
             .unwrap_or(String::from(PATH_DEFAULT));
@@ -40,6 +48,7 @@ impl FilesystemService {
         instance_id: ServiceInstanceId,
         binding_id: ServiceBindingId,
     ) -> Result<PathBuf, Error> {
+        check_id(&binding_id)?;
         Ok(FilesystemService::get_bindings_path(instance_id)?.join(binding_id))
     }
 }
@@ -197,3 +206,11 @@ wit_bindgen::generate!({
 });
 
 export!(FilesystemService);
+
+#[test]
+fn rejects_paths_as_ids() {
+    for id in ["", ".", "..", "../other", "..\\other"] {
+        assert!(check_id(id).is_err());
+    }
+    assert!(check_id("binding-1").is_ok());
+}
