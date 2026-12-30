@@ -26,6 +26,19 @@ use crate::{
 
 use jiff::{tz::TimeZone, Timestamp};
 
+fn check_id(id: &ServiceId) -> Result<(), Error> {
+    let id = id.to_string();
+    // allow only JWT-safe characters: [A-Za-z0-9_.-]+
+    let valid_chars = !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'));
+    if !valid_chars {
+        Err(Error::from(format!("invalid id '{id}'")))?
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone)]
 struct ValkeyService {}
 
@@ -190,15 +203,19 @@ impl Lifecycle for ValkeyService {
         tier: Option<Tier>,
         requests: Option<Requests>,
     ) -> Result<(), Error> {
+        check_id(&instance_id.clone().into())?;
+
         let connection = connect().await?;
         Self::provision_with_connection(&connection, instance_id, type_, tier, requests).await
     }
 
     async fn update(
-        _instance_id: ServiceInstanceId,
+        instance_id: ServiceInstanceId,
         tier: Option<Tier>,
         requests: Option<Requests>,
     ) -> Result<(), Error> {
+        check_id(&instance_id.clone().into())?;
+
         if tier.is_some() {
             Err(Error::from("tier is not supported"))?;
         }
@@ -211,6 +228,8 @@ impl Lifecycle for ValkeyService {
     }
 
     async fn destroy(instance_id: ServiceInstanceId, retain: Option<bool>) -> Result<(), Error> {
+        check_id(&instance_id.clone().into())?;
+
         let connection = connect().await?;
         Self::destroy_with_connection(&connection, instance_id, retain).await
     }
@@ -220,6 +239,9 @@ impl Lifecycle for ValkeyService {
         instance_id: ServiceInstanceId,
         scopes: Option<Vec<Scope>>,
     ) -> Result<(), Error> {
+        check_id(&binding_id.clone().into())?;
+        check_id(&instance_id.clone().into())?;
+
         let connection = connect().await?;
         Self::bind_with_connection(&connection, binding_id, instance_id, scopes).await
     }
@@ -228,11 +250,16 @@ impl Lifecycle for ValkeyService {
         binding_id: ServiceBindingId,
         instance_id: ServiceInstanceId,
     ) -> Result<(), Error> {
+        check_id(&binding_id.clone().into())?;
+        check_id(&instance_id.clone().into())?;
+
         let connection = connect().await?;
         Self::unbind_with_connection(&connection, binding_id, instance_id).await
     }
 
     async fn list_bindings(instance_id: ServiceInstanceId) -> Result<Vec<ServiceBindingId>, Error> {
+        check_id(&instance_id.clone().into())?;
+
         let connection = connect().await?;
         Self::list_bindings_with_connection(&connection, instance_id).await
     }
@@ -325,6 +352,15 @@ impl Display for Instant {
     }
 }
 
+impl Display for ServiceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ServiceId::Instance(id) => f.write_str(&id),
+            ServiceId::Binding(id) => f.write_str(&id),
+        }
+    }
+}
+
 impl Display for ServiceBindingId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -365,3 +401,31 @@ wit_bindgen::generate!({
 });
 
 export!(ValkeyService);
+
+#[test]
+fn rejects_paths_as_ids() {
+    for id in ["", "a/b", "a b", "a\0b", "é", "a+b"] {
+        assert!(
+            check_id(&ServiceId::Binding(id.to_string())).is_err(),
+            "expected err for {id}"
+        );
+        assert!(
+            check_id(&ServiceId::Instance(id.to_string())).is_err(),
+            "expected err for {id}"
+        );
+    }
+    for id in [
+        "binding-1",
+        "a.b_c-D9",
+        "123e4567-e89b-12d3-a456-426614174000",
+    ] {
+        assert!(
+            check_id(&ServiceId::Binding(id.to_string())).is_ok(),
+            "expected ok for {id}"
+        );
+        assert!(
+            check_id(&ServiceId::Instance(id.to_string())).is_ok(),
+            "expected ok for {id}"
+        );
+    }
+}

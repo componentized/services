@@ -1,3 +1,4 @@
+use std::fmt::Display;
 use std::sync::OnceLock;
 
 use componentized::services::credential_store::fetch;
@@ -9,6 +10,19 @@ const BINDING_ID_KEY: &str = "binding-id";
 
 /// The credential values, or the error reading them, read once by the first `init`.
 static SECRETS: OnceLock<Result<Credentials, ErrorCode>> = OnceLock::new();
+
+fn check_id(id: &ServiceId) -> Result<(), ErrorCode> {
+    let id = id.to_string();
+    // allow only JWT-safe characters: [A-Za-z0-9_.-]+
+    let valid_chars = !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'));
+    if !valid_chars {
+        Err(ErrorCode::Other(Some(format!("invalid id '{id}'"))))?
+    }
+    Ok(())
+}
 
 pub(crate) struct CredentialConfig {}
 
@@ -26,12 +40,11 @@ impl Guest for CredentialConfig {
                         BINDING_ID_KEY
                     )))),
                     Some(binding_id) => wit_bindgen::block_on(async move {
-                        let credentials =
-                            fetch(ServiceId::Binding(binding_id))
-                                .await
-                                .map_err(|message| {
-                                    ErrorCode::Other(Some(format!("credential-store: {message}")))
-                                })?;
+                        let binding_id = ServiceId::Binding(binding_id);
+                        check_id(&binding_id)?;
+                        let credentials = fetch(binding_id).await.map_err(|message| {
+                            ErrorCode::Other(Some(format!("credential-store: {message}")))
+                        })?;
 
                         Ok(credentials)
                     }),
@@ -62,6 +75,15 @@ fn config_err_map(err: config::Error) -> ErrorCode {
     }
 }
 
+impl Display for ServiceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ServiceId::Instance(id) => f.write_str(&id),
+            ServiceId::Binding(id) => f.write_str(&id),
+        }
+    }
+}
+
 wit_bindgen::generate!({
     path: "../wit",
     world: "credential-config",
@@ -70,3 +92,31 @@ wit_bindgen::generate!({
 });
 
 export!(CredentialConfig);
+
+#[test]
+fn rejects_paths_as_ids() {
+    for id in ["", "a/b", "a b", "a\0b", "é", "a+b"] {
+        assert!(
+            check_id(&ServiceId::Binding(id.to_string())).is_err(),
+            "expected err for {id}"
+        );
+        assert!(
+            check_id(&ServiceId::Instance(id.to_string())).is_err(),
+            "expected err for {id}"
+        );
+    }
+    for id in [
+        "binding-1",
+        "a.b_c-D9",
+        "123e4567-e89b-12d3-a456-426614174000",
+    ] {
+        assert!(
+            check_id(&ServiceId::Binding(id.to_string())).is_ok(),
+            "expected ok for {id}"
+        );
+        assert!(
+            check_id(&ServiceId::Instance(id.to_string())).is_ok(),
+            "expected ok for {id}"
+        );
+    }
+}

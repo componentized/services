@@ -6,6 +6,19 @@ use wasmcloud::keyvalue::store::{open, Bucket};
 const BUCKET_KEY: &str = "bucket";
 const BUCKET_DEFAULT: &str = "bindings";
 
+fn check_id(id: &ServiceId) -> Result<(), Error> {
+    let id = id.to_string();
+    // allow only JWT-safe characters: [A-Za-z0-9_.-]+
+    let valid_chars = !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'));
+    if !valid_chars {
+        Err(Error::from(format!("invalid id '{id}'")))?
+    }
+    Ok(())
+}
+
 pub(crate) struct KeyvalueCredentialStore;
 
 impl KeyvalueCredentialStore {
@@ -59,6 +72,8 @@ impl KeyvalueCredentialStore {
 
 impl Guest for KeyvalueCredentialStore {
     async fn fetch(id: ServiceId) -> Result<Credentials, Error> {
+        check_id(&id)?;
+
         let creds = Self::get_bucket()
             .await?
             .get(id.to_string())
@@ -89,3 +104,31 @@ wit_bindgen::generate!({
 });
 
 export!(KeyvalueCredentialStore);
+
+#[test]
+fn rejects_paths_as_ids() {
+    for id in ["", "a/b", "a b", "a\0b", "é", "a+b"] {
+        assert!(
+            check_id(&ServiceId::Binding(id.to_string())).is_err(),
+            "expected err for {id}"
+        );
+        assert!(
+            check_id(&ServiceId::Instance(id.to_string())).is_err(),
+            "expected err for {id}"
+        );
+    }
+    for id in [
+        "binding-1",
+        "a.b_c-D9",
+        "123e4567-e89b-12d3-a456-426614174000",
+    ] {
+        assert!(
+            check_id(&ServiceId::Binding(id.to_string())).is_ok(),
+            "expected ok for {id}"
+        );
+        assert!(
+            check_id(&ServiceId::Instance(id.to_string())).is_ok(),
+            "expected ok for {id}"
+        );
+    }
+}

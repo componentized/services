@@ -1,5 +1,12 @@
 
 interface types {
+    /// Uniquely identifies a service resource. Valid IDs are limited to JWT characters
+    /// (`^[a-zA-Z0-9-_.]+$`).
+    /// 
+    /// Consumers must treat IDs as opaque values. Distinct IDs may resolve to the same resource.
+    /// 
+    /// Implementations may place additional restrictions on valid IDs. Structured data may be
+    /// encoded into the ID, as long as tampering is detected and blocked.
     type id = string;
     variant service-id {
         instance(id),
