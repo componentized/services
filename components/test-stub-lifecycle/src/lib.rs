@@ -9,6 +9,19 @@ use wasi::logging::logging::{log, Level};
 
 use crate::componentized::services::credential_admin::Credentials;
 
+fn check_id(id: &ServiceId) -> Result<(), Error> {
+    let id = id.to_string();
+    // allow only JWT-safe characters: [A-Za-z0-9_.-]+
+    let valid_chars = !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'));
+    if !valid_chars {
+        Err(Error::from(format!("invalid id '{id}'")))?
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone)]
 struct StubService {}
 
@@ -19,6 +32,8 @@ impl Lifecycle for StubService {
         tier: Option<Tier>,
         requests: Option<Requests>,
     ) -> Result<(), Error> {
+        check_id(&instance_id.clone().into())?;
+
         log(Level::Info, "lifecycle", &format!("provision: instance-id={instance_id} type={type_} tier={tier:?} requests={requests:?}"));
 
         Ok(())
@@ -29,6 +44,8 @@ impl Lifecycle for StubService {
         tier: Option<Tier>,
         requests: Option<Requests>,
     ) -> Result<(), Error> {
+        check_id(&instance_id.clone().into())?;
+
         log(
             Level::Info,
             "lifecycle",
@@ -38,6 +55,8 @@ impl Lifecycle for StubService {
     }
 
     async fn destroy(instance_id: ServiceInstanceId, retain: Option<bool>) -> Result<(), Error> {
+        check_id(&instance_id.clone().into())?;
+
         log(
             Level::Info,
             "lifecycle",
@@ -52,6 +71,9 @@ impl Lifecycle for StubService {
         instance_id: ServiceInstanceId,
         scopes: Option<Vec<Scope>>,
     ) -> Result<(), Error> {
+        check_id(&binding_id.clone().into())?;
+        check_id(&instance_id.clone().into())?;
+
         credential_admin::publish(binding_id.clone().into(), Credentials::new()).await?;
         log(
             Level::Info,
@@ -65,6 +87,9 @@ impl Lifecycle for StubService {
         binding_id: ServiceBindingId,
         instance_id: ServiceInstanceId,
     ) -> Result<(), Error> {
+        check_id(&binding_id.clone().into())?;
+        check_id(&instance_id.clone().into())?;
+
         credential_admin::destroy(binding_id.clone().into()).await?;
         log(
             Level::Info,
@@ -75,12 +100,23 @@ impl Lifecycle for StubService {
     }
 
     async fn list_bindings(instance_id: ServiceInstanceId) -> Result<Vec<ServiceBindingId>, Error> {
+        check_id(&instance_id.clone().into())?;
+
         log(
             Level::Info,
             "lifecycle",
             &format!("list-bindings: instance-id={instance_id}"),
         );
         Ok(vec![])
+    }
+}
+
+impl Display for ServiceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ServiceId::Instance(id) => f.write_str(&id),
+            ServiceId::Binding(id) => f.write_str(&id),
+        }
     }
 }
 
@@ -123,3 +159,31 @@ wit_bindgen::generate!({
 });
 
 export!(StubService);
+
+#[test]
+fn rejects_paths_as_ids() {
+    for id in ["", "a/b", "a b", "a\0b", "é", "a+b"] {
+        assert!(
+            check_id(&ServiceId::Binding(id.to_string())).is_err(),
+            "expected err for {id}"
+        );
+        assert!(
+            check_id(&ServiceId::Instance(id.to_string())).is_err(),
+            "expected err for {id}"
+        );
+    }
+    for id in [
+        "binding-1",
+        "a.b_c-D9",
+        "123e4567-e89b-12d3-a456-426614174000",
+    ] {
+        assert!(
+            check_id(&ServiceId::Binding(id.to_string())).is_ok(),
+            "expected ok for {id}"
+        );
+        assert!(
+            check_id(&ServiceId::Instance(id.to_string())).is_ok(),
+            "expected ok for {id}"
+        );
+    }
+}

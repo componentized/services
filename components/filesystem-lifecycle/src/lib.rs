@@ -21,15 +21,20 @@ struct FilesystemService {}
 
 fn check_id(id: &ServiceId) -> Result<(), Error> {
     let id = id.to_string();
-    if id.is_empty() || id == "." || id == ".." || id.contains(['/', '\\']) {
-        Err(Error::from(format!("invalid id '{id}'")))?;
+    // allow only JWT-safe characters: [A-Za-z0-9_.-]+
+    let valid_chars = !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'));
+    // reject relative path segments, which are composed of valid chars
+    if !valid_chars || id == "." || id == ".." || id.starts_with('.') {
+        Err(Error::from(format!("invalid id '{id}'")))?
     }
     Ok(())
 }
 
 impl FilesystemService {
     fn get_instance_path(instance_id: ServiceInstanceId) -> Result<PathBuf, Error> {
-        check_id(&instance_id.clone().into())?;
         let base_path = wasi::config::store::get(PATH_KEY)
             .map_err(|e| Error::from(e.to_string()))?
             .unwrap_or(String::from(PATH_DEFAULT));
@@ -49,7 +54,6 @@ impl FilesystemService {
         instance_id: ServiceInstanceId,
         binding_id: ServiceBindingId,
     ) -> Result<PathBuf, Error> {
-        check_id(&binding_id.clone().into())?;
         Ok(FilesystemService::get_bindings_path(instance_id)?.join(binding_id.to_string()))
     }
 }
@@ -61,6 +65,8 @@ impl Lifecycle for FilesystemService {
         tier: Option<Tier>,
         requests: Option<Requests>,
     ) -> Result<(), Error> {
+        check_id(&instance_id.clone().into())?;
+
         if type_ != "filesystem" {
             Err(Error::from("only 'filesystem' types are supported"))?;
         }
@@ -85,10 +91,12 @@ impl Lifecycle for FilesystemService {
     }
 
     async fn update(
-        _instance_id: ServiceInstanceId,
+        instance_id: ServiceInstanceId,
         tier: Option<Tier>,
         requests: Option<Requests>,
     ) -> Result<(), Error> {
+        check_id(&instance_id.clone().into())?;
+
         if tier.is_some() {
             Err(Error::from("tier is not supported"))?;
         }
@@ -101,6 +109,8 @@ impl Lifecycle for FilesystemService {
     }
 
     async fn destroy(instance_id: ServiceInstanceId, retain: Option<bool>) -> Result<(), Error> {
+        check_id(&instance_id.clone().into())?;
+
         fs::remove_dir(
             &FilesystemService::get_bindings_path(instance_id.clone())?.to_string_lossy(),
         )
@@ -123,6 +133,9 @@ impl Lifecycle for FilesystemService {
         instance_id: ServiceInstanceId,
         scopes: Option<Vec<Scope>>,
     ) -> Result<(), Error> {
+        check_id(&binding_id.clone().into())?;
+        check_id(&instance_id.clone().into())?;
+
         if scopes.is_some() {
             Err(Error::from("scopes are not supported"))?;
         }
@@ -156,6 +169,9 @@ impl Lifecycle for FilesystemService {
         binding_id: ServiceBindingId,
         instance_id: ServiceInstanceId,
     ) -> Result<(), Error> {
+        check_id(&binding_id.clone().into())?;
+        check_id(&instance_id.clone().into())?;
+
         destroy(binding_id.clone().into()).await?;
         fs::remove_file(
             &FilesystemService::get_binding_path(instance_id, binding_id)?.to_string_lossy(),
@@ -243,10 +259,41 @@ export!(FilesystemService);
 
 #[test]
 fn rejects_paths_as_ids() {
-    for id in ["", ".", "..", "../other", "..\\other"] {
-        assert!(check_id(&ServiceId::Binding(id.to_string())).is_err());
-        assert!(check_id(&ServiceId::Instance(id.to_string())).is_err());
+    for id in [
+        "",
+        ".",
+        "..",
+        "../other",
+        "..\\other",
+        "a/b",
+        "a b",
+        "a\0b",
+        "é",
+        "a+b",
+        "...",
+        ".hidden",
+    ] {
+        assert!(
+            check_id(&ServiceId::Binding(id.to_string())).is_err(),
+            "expected err for {id}"
+        );
+        assert!(
+            check_id(&ServiceId::Instance(id.to_string())).is_err(),
+            "expected err for {id}"
+        );
     }
-    assert!(check_id(&ServiceId::Binding("binding-1".to_string())).is_ok());
-    assert!(check_id(&ServiceId::Instance("binding-1".to_string())).is_ok());
+    for id in [
+        "binding-1",
+        "a.b_c-D9",
+        "123e4567-e89b-12d3-a456-426614174000",
+    ] {
+        assert!(
+            check_id(&ServiceId::Binding(id.to_string())).is_ok(),
+            "expected ok for {id}"
+        );
+        assert!(
+            check_id(&ServiceId::Instance(id.to_string())).is_ok(),
+            "expected ok for {id}"
+        );
+    }
 }
