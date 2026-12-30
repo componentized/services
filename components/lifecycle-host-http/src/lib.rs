@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use componentized::services::lifecycle;
 use componentized::services::types::{Requests, ServiceBindingId, ServiceInstanceId};
 use exports::wasi::http::handler::Guest;
@@ -15,23 +17,22 @@ impl Guest for LifecycleHost {
 
         let body = match path {
             "/provision" => {
-                let instance_id: ServiceInstanceId = ServiceInstanceId::from(
+                let instance_id: ServiceInstanceId = ServiceInstanceId::Instance(
                     get_param(&query, "instance-id").unwrap_or("".to_string()),
                 );
                 let type_ = get_param(&query, "type").unwrap_or("".to_string());
                 let tier = get_param(&query, "tier");
-                let requests: Option<Requests> =
-                    get_params(&query, "requests").map(|requests| {
-                        requests
-                            .into_iter()
-                            .map(|p| {
-                                let parts: Vec<&str> = p.splitn(2, "=").collect();
-                                let key = *parts.get(0).unwrap();
-                                let value = *parts.get(1).unwrap_or(&"");
-                                (key.to_string(), value.to_string())
-                            })
-                            .collect()
-                    });
+                let requests: Option<Requests> = get_params(&query, "requests").map(|requests| {
+                    requests
+                        .into_iter()
+                        .map(|p| {
+                            let parts: Vec<&str> = p.splitn(2, "=").collect();
+                            let key = *parts.get(0).unwrap();
+                            let value = *parts.get(1).unwrap_or(&"");
+                            (key.to_string(), value.to_string())
+                        })
+                        .collect()
+                });
                 log(Level::Info, "host", &format!("Provision {type_}"));
                 match lifecycle::provision(instance_id.clone(), type_, tier, requests).await {
                     Ok(_) => format!("{}\n", instance_id),
@@ -39,22 +40,21 @@ impl Guest for LifecycleHost {
                 }
             }
             "/update" => {
-                let instance_id: ServiceInstanceId = ServiceInstanceId::from(
+                let instance_id: ServiceInstanceId = ServiceInstanceId::Instance(
                     get_param(&query, "instance-id").unwrap_or("".to_string()),
                 );
                 let tier = get_param(&query, "tier");
-                let requests: Option<Requests> =
-                    get_params(&query, "requests").map(|requests| {
-                        requests
-                            .into_iter()
-                            .map(|p| {
-                                let parts: Vec<&str> = p.splitn(2, "=").collect();
-                                let key = *parts.get(0).unwrap();
-                                let value = *parts.get(1).unwrap_or(&"");
-                                (key.to_string(), value.to_string())
-                            })
-                            .collect()
-                    });
+                let requests: Option<Requests> = get_params(&query, "requests").map(|requests| {
+                    requests
+                        .into_iter()
+                        .map(|p| {
+                            let parts: Vec<&str> = p.splitn(2, "=").collect();
+                            let key = *parts.get(0).unwrap();
+                            let value = *parts.get(1).unwrap_or(&"");
+                            (key.to_string(), value.to_string())
+                        })
+                        .collect()
+                });
 
                 log(Level::Info, "host", &format!("Update {instance_id}"));
                 match lifecycle::update(instance_id, tier, requests).await {
@@ -63,7 +63,7 @@ impl Guest for LifecycleHost {
                 }
             }
             "/destroy" => {
-                let instance_id: ServiceInstanceId = ServiceInstanceId::from(
+                let instance_id: ServiceInstanceId = ServiceInstanceId::Instance(
                     get_param(&query, "instance-id").unwrap_or("".to_string()),
                 );
                 let retain = get_param(&query, "retain").map(|r| r.parse().unwrap_or(false));
@@ -78,10 +78,10 @@ impl Guest for LifecycleHost {
                 }
             }
             "/bind" => {
-                let binding_id: ServiceBindingId = ServiceBindingId::from(
+                let binding_id: ServiceBindingId = ServiceBindingId::Binding(
                     get_param(&query, "binding-id").unwrap_or("".to_string()),
                 );
-                let instance_id: ServiceInstanceId = ServiceInstanceId::from(
+                let instance_id: ServiceInstanceId = ServiceInstanceId::Instance(
                     get_param(&query, "instance-id").unwrap_or("".to_string()),
                 );
                 let scopes = get_params(&query, "scopes");
@@ -96,20 +96,24 @@ impl Guest for LifecycleHost {
                 }
             }
             "/list-bindings" => {
-                let instance_id: ServiceInstanceId = ServiceInstanceId::from(
+                let instance_id: ServiceInstanceId = ServiceInstanceId::Instance(
                     get_param(&query, "instance-id").unwrap_or("".to_string()),
                 );
                 log(Level::Info, "host", &format!("List bindings {instance_id}"));
                 match lifecycle::list_bindings(instance_id).await {
-                    Ok(binding_ids) => format!("{}\n", binding_ids.join("\n")),
+                    Ok(binding_ids) => {
+                        let binding_ids: Vec<String> =
+                            binding_ids.iter().map(|id| id.to_string()).collect();
+                        format!("{}\n", binding_ids.join("\n"))
+                    }
                     Err(e) => return Err(ErrorCode::InternalError(Some(e))),
                 }
             }
             "/unbind" => {
-                let binding_id: ServiceBindingId = ServiceBindingId::from(
+                let binding_id: ServiceBindingId = ServiceBindingId::Binding(
                     get_param(&query, "binding-id").unwrap_or("".to_string()),
                 );
-                let instance_id: ServiceInstanceId = ServiceInstanceId::from(
+                let instance_id: ServiceInstanceId = ServiceInstanceId::Instance(
                     get_param(&query, "instance-id").unwrap_or("".to_string()),
                 );
                 log(Level::Info, "host", &format!("Unbind {binding_id}"));
@@ -163,6 +167,22 @@ fn get_params(query: &querystring::QueryParams, key: &str) -> Option<Vec<String>
     match values.len() {
         0 => None,
         _ => Some(values),
+    }
+}
+
+impl Display for ServiceBindingId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ServiceBindingId::Binding(id) => f.write_str(&id),
+        }
+    }
+}
+
+impl Display for ServiceInstanceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ServiceInstanceId::Instance(id) => f.write_str(&id),
+        }
     }
 }
 

@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use exports::componentized::services::credential_admin::{Credentials, Error, Guest, ServiceId};
 use wasi::config::store as config;
 use wasi::http::{
@@ -66,7 +68,7 @@ impl Guest for WebhookCredentialAdmin {
         let response = Self::make_request(
             "/services/credentials/publish",
             vec![
-                ("service-id", &id),
+                ("service-id", &id.to_string()),
                 ("service-credentials", &service_credentials),
             ],
         )
@@ -78,11 +80,23 @@ impl Guest for WebhookCredentialAdmin {
     }
 
     async fn destroy(id: ServiceId) -> Result<(), Error> {
-        let response =
-            Self::make_request("/services/credentials/destroy", vec![("service-id", &id)]).await?;
+        let response = Self::make_request(
+            "/services/credentials/destroy",
+            vec![("service-id", &id.to_string())],
+        )
+        .await?;
         match response.get_status_code() {
             204 => Ok(()),
             code => Err(Error::from(format!("unexpected http status {code}"))),
+        }
+    }
+}
+
+impl Display for ServiceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Instance(id) => f.write_str(&id),
+            Self::Binding(id) => f.write_str(&id),
         }
     }
 }

@@ -1,6 +1,6 @@
 use exports::componentized::services::credential_store::{Credentials, Error, Guest, ServiceId};
 use serde_json;
-use std::vec;
+use std::{fmt::Display, vec};
 use wasmcloud::keyvalue::store::{open, Bucket};
 
 const BUCKET_KEY: &str = "bucket";
@@ -61,7 +61,7 @@ impl Guest for KeyvalueCredentialStore {
     async fn fetch(id: ServiceId) -> Result<Credentials, Error> {
         let creds = Self::get_bucket()
             .await?
-            .get(id)
+            .get(id.to_string())
             .await
             .map_err(Self::map_keyvalue_err)?
             .unwrap_or(vec![]);
@@ -69,6 +69,15 @@ impl Guest for KeyvalueCredentialStore {
         let creds: Credentials =
             serde_json::from_slice(&creds.as_slice()).map_err(Self::map_serde_err)?;
         Ok(creds)
+    }
+}
+
+impl Display for ServiceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ServiceId::Instance(id) => f.write_str(&id),
+            ServiceId::Binding(id) => f.write_str(&id),
+        }
     }
 }
 

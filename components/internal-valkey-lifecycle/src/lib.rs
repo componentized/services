@@ -5,7 +5,10 @@ use crate::{
         secrets::store as secrets,
         services::{
             credential_admin::{destroy, publish},
-            types::{Credentials, Requests, Scope, Tier},
+            types::{
+                Credentials, Error, Requests, Scope, ServiceBindingId, ServiceId,
+                ServiceInstanceId, Tier,
+            },
         },
         valkey::{
             commands,
@@ -17,9 +20,7 @@ use crate::{
             },
         },
     },
-    exports::componentized::services::lifecycle::{
-        Error, Guest as Lifecycle, ServiceBindingId, ServiceInstanceId,
-    },
+    exports::componentized::services::lifecycle::Guest as Lifecycle,
     wasi::clocks::system_clock::{now, Instant},
 };
 
@@ -50,7 +51,7 @@ impl ValkeyService {
         commands::hset(
             &connection,
             instances_hash_key(),
-            vec![(instance_id, StringOrBytes::from("valkey"))],
+            vec![(instance_id.to_string(), StringOrBytes::from("valkey"))],
         )
         .await?;
 
@@ -68,7 +69,12 @@ impl ValkeyService {
             Self::unbind_with_connection(connection, binding_id, instance_id.clone()).await?;
         }
 
-        commands::hdel(&connection, instances_hash_key(), vec![instance_id.clone()]).await?;
+        commands::hdel(
+            &connection,
+            instances_hash_key(),
+            vec![instance_id.to_string()],
+        )
+        .await?;
 
         if !retain.unwrap_or(false) {
             let data_key_prefix = instance_data_key_prefix(instance_id);
@@ -108,7 +114,7 @@ impl ValkeyService {
             })?,
             None => constants::port_default(),
         };
-        let username = binding_id.clone();
+        let username = binding_id.clone().to_string();
         let password = commands::acl_genpass(&connection, None).await?;
 
         let credentials = Credentials::from([
@@ -118,13 +124,13 @@ impl ValkeyService {
             (String::from("username"), username.clone()),
             (String::from("password"), password.clone()),
             (String::from("key-prefix"), key_prefix.clone()),
-            (String::from("instance-id"), instance_id.clone()),
-            (String::from("binding-id"), binding_id.clone()),
+            (String::from("instance-id"), instance_id.to_string()),
+            (String::from("binding-id"), binding_id.to_string()),
             (String::from("scopes"), scopes.join(",")),
             (String::from("issued-at"), now().to_string()),
         ]);
 
-        publish(binding_id.clone(), credentials).await?;
+        publish(binding_id.clone().into(), credentials).await?;
 
         let mut rules = vec![
             AclRule::User(AclUserRule::On),
@@ -135,11 +141,11 @@ impl ValkeyService {
         }
         rules.push(AclRule::Keys(AclKeyRule::Add(format!("{key_prefix}*"))));
 
-        commands::acl_setuser(&connection, username, Some(rules)).await?;
+        commands::acl_setuser(&connection, username.to_string(), Some(rules)).await?;
         commands::hset(
             &connection,
             instance_bindings_hash_key(instance_id.clone()),
-            vec![(binding_id, StringOrBytes::from("valkey"))],
+            vec![(binding_id.to_string(), StringOrBytes::from("valkey"))],
         )
         .await?;
 
@@ -151,15 +157,15 @@ impl ValkeyService {
         binding_id: ServiceBindingId,
         instance_id: ServiceInstanceId,
     ) -> Result<(), Error> {
-        commands::acl_deluser(&connection, vec![binding_id.clone()]).await?;
+        commands::acl_deluser(&connection, vec![binding_id.to_string()]).await?;
         commands::hdel(
             &connection,
             instance_bindings_hash_key(instance_id),
-            vec![binding_id.clone()],
+            vec![binding_id.to_string()],
         )
         .await?;
 
-        destroy(binding_id).await?;
+        destroy(binding_id.into()).await?;
 
         Ok(())
     }
@@ -168,7 +174,12 @@ impl ValkeyService {
         connection: &Connection,
         instance_id: ServiceInstanceId,
     ) -> Result<Vec<ServiceBindingId>, Error> {
-        Ok(commands::hkeys(&connection, instance_bindings_hash_key(instance_id)).await?)
+        let keys = commands::hkeys(&connection, instance_bindings_hash_key(instance_id)).await?;
+        let binding_ids = keys
+            .iter()
+            .map(|key| ServiceBindingId::Binding(key.to_string()))
+            .collect();
+        Ok(binding_ids)
     }
 }
 
@@ -311,6 +322,38 @@ impl Display for Instant {
             dt.minute(),
             dt.second(),
         ))
+    }
+}
+
+impl Display for ServiceBindingId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ServiceBindingId::Binding(id) => f.write_str(&id),
+        }
+    }
+}
+
+impl Display for ServiceInstanceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ServiceInstanceId::Instance(id) => f.write_str(&id),
+        }
+    }
+}
+
+impl From<ServiceBindingId> for ServiceId {
+    fn from(value: ServiceBindingId) -> Self {
+        match value {
+            ServiceBindingId::Binding(id) => Self::Binding(id),
+        }
+    }
+}
+
+impl From<ServiceInstanceId> for ServiceId {
+    fn from(value: ServiceInstanceId) -> Self {
+        match value {
+            ServiceInstanceId::Instance(id) => Self::Instance(id),
+        }
     }
 }
 

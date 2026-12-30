@@ -8,6 +8,7 @@
 //! `componentized:secrets/store` or `wasi:config/store` is called through the [`TestSubject`].
 
 use std::collections::{HashMap, HashSet};
+use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
@@ -42,12 +43,12 @@ pub mod bindings {
 
 use bindings::componentized::secrets::store as secrets_import;
 use bindings::componentized::services::credential_store;
-use bindings::componentized::services::types::Credentials;
 use bindings::exports::componentized::secrets::store as secrets_export;
 use bindings::exports::wasi::config::store as config_export;
 use bindings::wasi::config::store as config_import;
 
 pub use bindings::componentized::secrets::types::{ErrorCode as SecretsError, Secret};
+pub use bindings::componentized::services::types::{Credentials, ServiceId};
 pub use bindings::exports::wasi::config::store::Error as ConfigError;
 
 /// Root of the workspace, where the Makefile lives.
@@ -105,9 +106,9 @@ pub enum Fetch {
 /// The host's side of the component's imports.
 pub struct Ctx {
     config: HashMap<String, String>,
-    credentials: HashMap<String, Vec<(String, String)>>,
+    credentials: HashMap<ServiceId, Credentials>,
     fetch: Fetch,
-    fetched: Vec<String>,
+    fetched: Vec<ServiceId>,
     secrets: HashMap<String, Secret>,
     secrets_initialized: bool,
     secrets_got: Vec<String>,
@@ -164,7 +165,7 @@ impl HasData for CredentialStore {
 }
 
 impl<T: 'static> credential_store::HostWithStore<T> for CredentialStore {
-    async fn fetch(accessor: &Accessor<T, Self>, id: String) -> Result<Credentials, String> {
+    async fn fetch(accessor: &Accessor<T, Self>, id: ServiceId) -> Result<Credentials, String> {
         let fetch = accessor.with(|mut store| {
             let ctx = store.get();
             ctx.fetched.push(id.clone());
@@ -178,7 +179,7 @@ impl<T: 'static> credential_store::HostWithStore<T> for CredentialStore {
                 .get()
                 .credentials
                 .get(&id)
-                .map(|credentials| credentials.iter().cloned().collect())
+                .cloned()
                 .ok_or_else(|| format!("no credentials for '{id}'"))
         })
     }
@@ -188,7 +189,7 @@ impl<T: 'static> credential_store::HostWithStore<T> for CredentialStore {
 pub struct Harness {
     subject: String,
     config: HashMap<String, String>,
-    credentials: HashMap<String, Vec<(String, String)>>,
+    credentials: HashMap<ServiceId, Credentials>,
     fetch: Fetch,
     secrets: HashMap<String, Secret>,
     secrets_initialized: bool,
@@ -228,14 +229,12 @@ impl Harness {
     }
 
     /// The credentials the imported `componentized:services/credential-store` fetches for the id.
-    pub fn credentials(mut self, id: &str, credentials: &[(&str, &str)]) -> Self {
-        self.credentials.insert(
-            id.to_string(),
-            credentials
-                .iter()
-                .map(|(k, v)| (k.to_string(), v.to_string()))
-                .collect(),
-        );
+    pub fn credentials(mut self, id: ServiceId, credentials: &[(&str, &str)]) -> Self {
+        let credentials: Credentials = credentials
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        self.credentials.insert(id, credentials);
         self
     }
 
@@ -290,7 +289,7 @@ pub struct TestSubject {
 
 impl TestSubject {
     /// The ids the subject fetched credentials for, in order.
-    pub fn fetched(&self) -> &[String] {
+    pub fn fetched(&self) -> &[ServiceId] {
         &self.store.data().fetched
     }
 
@@ -341,5 +340,31 @@ impl TestSubject {
     fn config_store(&mut self) -> Result<config_export::Guest> {
         let indices = config_export::GuestIndices::new(&self.instance.instance_pre(&self.store))?;
         indices.load(&mut self.store, &self.instance)
+    }
+}
+
+impl Eq for ServiceId {}
+
+impl std::hash::Hash for ServiceId {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        match self {
+            Self::Instance(id) => {
+                "service-id-instance".hash(state);
+                id.hash(state)
+            }
+            Self::Binding(id) => {
+                "service-id-binding".hash(state);
+                id.hash(state)
+            }
+        }
+    }
+}
+
+impl Display for ServiceId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Instance(id) => f.write_str(id),
+            Self::Binding(id) => f.write_str(id),
+        }
     }
 }
