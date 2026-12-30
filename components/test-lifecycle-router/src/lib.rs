@@ -1,6 +1,6 @@
 use componentized::services::types::Credentials;
 use componentized::services::types::{
-    Error, Requests, Scope, ServiceId, ServiceBindingId, ServiceInstanceId, Tier,
+    Error, Requests, Scope, ServiceBindingId, ServiceId, ServiceInstanceId, Tier,
 };
 use exports::componentized::services::lifecycle::Guest;
 
@@ -54,9 +54,7 @@ impl Guest for Lifecycle {
         }?;
         componentized::services::credential_admin::publish(
             instance_id.into(),
-            Credentials::from([
-                ("type".to_string(), type_),
-            ]),
+            Credentials::from([("type".to_string(), type_)]),
         )
         .await?;
         Ok(())
@@ -135,7 +133,7 @@ impl From<ServiceBindingId> for ServiceId {
 
 impl From<ServiceInstanceId> for ServiceId {
     fn from(value: ServiceInstanceId) -> Self {
-         match value {
+        match value {
             ServiceInstanceId::Instance(id) => Self::Instance(id),
         }
     }

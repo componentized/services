@@ -47,8 +47,8 @@ use bindings::exports::componentized::secrets::store as secrets_export;
 use bindings::exports::wasi::config::store as config_export;
 use bindings::wasi::config::store as config_import;
 
-pub use bindings::componentized::services::types::{Credentials, ServiceId};
 pub use bindings::componentized::secrets::types::{ErrorCode as SecretsError, Secret};
+pub use bindings::componentized::services::types::{Credentials, ServiceId};
 pub use bindings::exports::wasi::config::store::Error as ConfigError;
 
 /// Root of the workspace, where the Makefile lives.
@@ -230,13 +230,11 @@ impl Harness {
 
     /// The credentials the imported `componentized:services/credential-store` fetches for the id.
     pub fn credentials(mut self, id: ServiceId, credentials: &[(&str, &str)]) -> Self {
-        let credentials: Credentials = credentials.into_iter()
+        let credentials: Credentials = credentials
+            .into_iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
-        self.credentials.insert(
-            id,
-            credentials,
-        );
+        self.credentials.insert(id, credentials);
         self
     }
 
@@ -353,11 +351,11 @@ impl std::hash::Hash for ServiceId {
             Self::Instance(id) => {
                 "service-id-instance".hash(state);
                 id.hash(state)
-            },
+            }
             Self::Binding(id) => {
                 "service-id-binding".hash(state);
                 id.hash(state)
-            },
+            }
         }
     }
 }

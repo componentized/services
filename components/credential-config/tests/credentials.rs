@@ -4,14 +4,17 @@
 
 use std::time::Duration;
 
-use test_harness::{Credentials, Fetch, Harness, Secret, SecretsError, ServiceId, TestSubject};
+use test_harness::{Fetch, Harness, Secret, SecretsError, ServiceId, TestSubject};
 
 const BINDING_ID: &str = "binding-1";
 
 async fn subject(fetch: Fetch) -> wasmtime::Result<TestSubject> {
     Harness::new("credential-config")
         .config("binding-id", BINDING_ID)
-        .credentials(ServiceId::Binding(BINDING_ID.to_string()), &[("username", "alice"), ("password", "s3cret")])
+        .credentials(
+            ServiceId::Binding(BINDING_ID.to_string()),
+            &[("username", "alice"), ("password", "s3cret")],
+        )
         .fetch(fetch)
         .build()
         .await
@@ -33,7 +36,10 @@ async fn get_returns_a_credential() -> wasmtime::Result<()> {
         subject.secrets_get("password").await?.expect("get"),
         string("s3cret")
     );
-    assert_eq!(subject.fetched(), [ServiceId::Binding(BINDING_ID.to_string())]);
+    assert_eq!(
+        subject.fetched(),
+        [ServiceId::Binding(BINDING_ID.to_string())]
+    );
     Ok(())
 }
 
@@ -69,7 +75,10 @@ async fn init_again_is_a_no_op() -> wasmtime::Result<()> {
         subject.secrets_get("username").await?.expect("get"),
         string("alice")
     );
-    assert_eq!(subject.fetched(), [ServiceId::Binding(BINDING_ID.to_string())]);
+    assert_eq!(
+        subject.fetched(),
+        [ServiceId::Binding(BINDING_ID.to_string())]
+    );
     Ok(())
 }
 
@@ -122,6 +131,9 @@ async fn init_forwards_a_store_error() -> wasmtime::Result<()> {
             "credential-store: no credentials for 'unknown'".to_string()
         )))
     );
-    assert_eq!(subject.fetched(), [ServiceId::Binding("unknown".to_string())]);
+    assert_eq!(
+        subject.fetched(),
+        [ServiceId::Binding("unknown".to_string())]
+    );
     Ok(())
 }

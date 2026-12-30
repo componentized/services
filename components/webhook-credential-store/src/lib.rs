@@ -65,8 +65,11 @@ impl WebhookCredentialStore {
 
 impl Guest for WebhookCredentialStore {
     async fn fetch(id: ServiceId) -> Result<Credentials, Error> {
-        let response =
-            Self::make_request("/services/credentials/fetch", vec![("service-id", &id.to_string())]).await?;
+        let response = Self::make_request(
+            "/services/credentials/fetch",
+            vec![("service-id", &id.to_string())],
+        )
+        .await?;
         match response.get_status_code() {
             200 => {
                 // the body is consumed whole, nothing is left to report

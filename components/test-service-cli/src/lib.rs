@@ -268,7 +268,8 @@ impl UuidIds {
 
     fn generate_instance_id() -> Result<ServiceInstanceId, Error> {
         let uuid = Self::generate();
-        let instance_id = ServiceInstanceId::Instance(format!("{}-000000000000", uuid[0..23].to_string()));
+        let instance_id =
+            ServiceInstanceId::Instance(format!("{}-000000000000", uuid[0..23].to_string()));
         Ok(instance_id)
     }
 

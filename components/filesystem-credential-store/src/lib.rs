@@ -1,5 +1,8 @@
 use exports::componentized::services::credential_store::{Credentials, Error, Guest, ServiceId};
-use std::{fmt::Display, path::{Path, PathBuf}};
+use std::{
+    fmt::Display,
+    path::{Path, PathBuf},
+};
 
 mod fs;
 
@@ -48,10 +51,10 @@ impl Display for ServiceId {
 
 impl AsRef<Path> for ServiceId {
     fn as_ref(&self) -> &Path {
-         match self {
+        match self {
             ServiceId::Instance(id) => id.as_ref(),
             ServiceId::Binding(id) => id.as_ref(),
-        }  
+        }
     }
 }
 

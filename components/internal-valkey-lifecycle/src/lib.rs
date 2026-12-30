@@ -5,7 +5,10 @@ use crate::{
         secrets::store as secrets,
         services::{
             credential_admin::{destroy, publish},
-            types::{Credentials, Error, Requests, Scope, Tier, ServiceId, ServiceBindingId, ServiceInstanceId},
+            types::{
+                Credentials, Error, Requests, Scope, ServiceBindingId, ServiceId,
+                ServiceInstanceId, Tier,
+            },
         },
         valkey::{
             commands,
@@ -66,7 +69,12 @@ impl ValkeyService {
             Self::unbind_with_connection(connection, binding_id, instance_id.clone()).await?;
         }
 
-        commands::hdel(&connection, instances_hash_key(), vec![instance_id.to_string()]).await?;
+        commands::hdel(
+            &connection,
+            instances_hash_key(),
+            vec![instance_id.to_string()],
+        )
+        .await?;
 
         if !retain.unwrap_or(false) {
             let data_key_prefix = instance_data_key_prefix(instance_id);
@@ -167,7 +175,10 @@ impl ValkeyService {
         instance_id: ServiceInstanceId,
     ) -> Result<Vec<ServiceBindingId>, Error> {
         let keys = commands::hkeys(&connection, instance_bindings_hash_key(instance_id)).await?;
-        let binding_ids = keys.iter().map(|key| ServiceBindingId::Binding(key.to_string())).collect();
+        let binding_ids = keys
+            .iter()
+            .map(|key| ServiceBindingId::Binding(key.to_string()))
+            .collect();
         Ok(binding_ids)
     }
 }
@@ -340,7 +351,7 @@ impl From<ServiceBindingId> for ServiceId {
 
 impl From<ServiceInstanceId> for ServiceId {
     fn from(value: ServiceInstanceId) -> Self {
-         match value {
+        match value {
             ServiceInstanceId::Instance(id) => Self::Instance(id),
         }
     }

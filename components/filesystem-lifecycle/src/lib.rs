@@ -1,5 +1,7 @@
 use componentized::services::credential_admin::{destroy, publish};
-use componentized::services::types::{Credentials, Error, Requests, Scope, Tier, ServiceBindingId, ServiceInstanceId, ServiceId};
+use componentized::services::types::{
+    Credentials, Error, Requests, Scope, ServiceBindingId, ServiceId, ServiceInstanceId, Tier,
+};
 use exports::componentized::services::lifecycle::Guest as Lifecycle;
 use jiff::{tz::TimeZone, Timestamp};
 use std::fmt::Display;
@@ -129,13 +131,10 @@ impl Lifecycle for FilesystemService {
             (String::from("type"), String::from("filesystem")),
             (
                 String::from("path"),
-                FilesystemService::get_binding_path(
-                    instance_id.clone(),
-                    binding_id.clone(),
-                )?
-                .into_os_string()
-                .into_string()
-                .unwrap(),
+                FilesystemService::get_binding_path(instance_id.clone(), binding_id.clone())?
+                    .into_os_string()
+                    .into_string()
+                    .unwrap(),
             ),
             (String::from("instance-id"), instance_id.to_string()),
             (String::from("binding-id"), binding_id.to_string()),
@@ -165,8 +164,13 @@ impl Lifecycle for FilesystemService {
     }
 
     async fn list_bindings(instance_id: ServiceInstanceId) -> Result<Vec<ServiceBindingId>, Error> {
-        let dir_entries = fs::read_dir(&FilesystemService::get_bindings_path(instance_id)?.to_string_lossy()).await?;
-        let binding_ids = dir_entries.iter().map(|id| ServiceBindingId::Binding(id.to_string())).collect();
+        let dir_entries =
+            fs::read_dir(&FilesystemService::get_bindings_path(instance_id)?.to_string_lossy())
+                .await?;
+        let binding_ids = dir_entries
+            .iter()
+            .map(|id| ServiceBindingId::Binding(id.to_string()))
+            .collect();
         Ok(binding_ids)
     }
 }
@@ -222,7 +226,7 @@ impl From<ServiceBindingId> for ServiceId {
 
 impl From<ServiceInstanceId> for ServiceId {
     fn from(value: ServiceInstanceId) -> Self {
-         match value {
+        match value {
             ServiceInstanceId::Instance(id) => Self::Instance(id),
         }
     }

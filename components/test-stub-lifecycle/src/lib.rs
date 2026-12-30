@@ -2,10 +2,8 @@ use std::fmt::Display;
 use std::vec;
 
 use componentized::services::credential_admin;
+use componentized::services::types::{Error, ServiceBindingId, ServiceId, ServiceInstanceId};
 use componentized::services::types::{Requests, Scope, Tier};
-use componentized::services::types::{
-    Error, ServiceId, ServiceBindingId, ServiceInstanceId,
-};
 use exports::componentized::services::lifecycle::Guest as Lifecycle;
 use wasi::logging::logging::{log, Level};
 
@@ -112,7 +110,7 @@ impl From<ServiceBindingId> for ServiceId {
 
 impl From<ServiceInstanceId> for ServiceId {
     fn from(value: ServiceInstanceId) -> Self {
-         match value {
+        match value {
             ServiceInstanceId::Instance(id) => Self::Instance(id),
         }
     }

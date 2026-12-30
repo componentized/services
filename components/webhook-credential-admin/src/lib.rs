@@ -80,8 +80,11 @@ impl Guest for WebhookCredentialAdmin {
     }
 
     async fn destroy(id: ServiceId) -> Result<(), Error> {
-        let response =
-            Self::make_request("/services/credentials/destroy", vec![("service-id", &id.to_string())]).await?;
+        let response = Self::make_request(
+            "/services/credentials/destroy",
+            vec![("service-id", &id.to_string())],
+        )
+        .await?;
         match response.get_status_code() {
             204 => Ok(()),
             code => Err(Error::from(format!("unexpected http status {code}"))),

@@ -26,11 +26,12 @@ impl Guest for CredentialConfig {
                         BINDING_ID_KEY
                     )))),
                     Some(binding_id) => wit_bindgen::block_on(async move {
-                        let credentials = fetch(ServiceId::Binding(binding_id))
-                            .await
-                            .map_err(|message| {
-                                ErrorCode::Other(Some(format!("credential-store: {message}")))
-                            })?;
+                        let credentials =
+                            fetch(ServiceId::Binding(binding_id))
+                                .await
+                                .map_err(|message| {
+                                    ErrorCode::Other(Some(format!("credential-store: {message}")))
+                                })?;
 
                         Ok(credentials)
                     }),
